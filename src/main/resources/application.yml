@@ -1,5 +1,5 @@
 server:
-  port: 8096
+  port: ${SERVER_PORT:8106}
   servlet:
     context-path: /
 
@@ -28,7 +28,7 @@ app:
       - "http://localhost:5173"
       - "http://localhost:3000"
       - "http://localhost:8080"
-      - "http://localhost:8096"
+      - "http://localhost:8106"
 
 safety:
   visitor:

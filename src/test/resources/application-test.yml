@@ -1,4 +1,6 @@
 spring:
+  main:
+    allow-bean-definition-overriding: true
   application:
     name: mana-community-safety-network-test
   datasource:
@@ -10,3 +12,15 @@ spring:
     hibernate:
       ddl-auto: create-drop
     show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+app:
+  jwt:
+    secret: test-secret-key-for-testing-only-not-for-production-use-at-all
+    expiration-ms: 86400000
+  security:
+    jwt:
+      secret: test-secret-key-for-testing-only-not-for-production-use-at-all
+      expiration-ms: 86400000
