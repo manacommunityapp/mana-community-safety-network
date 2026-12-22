@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.DeliveryLog;
 import com.manacommunity.safety.domain.enums.DeliveryDropLocation;
 import com.manacommunity.safety.domain.enums.DeliveryStatus;
@@ -53,8 +54,21 @@ public class DeliveryService {
 
     @Transactional
     public DeliveryLog collectDelivery(Long deliveryId, Long residentId, String otp) {
+        return collectDelivery(deliveryId, residentId, null, true, otp);
+    }
+
+    @Transactional
+    public DeliveryLog collectDelivery(Long deliveryId, Long residentId, Long callerCommunityId,
+                                       boolean allowOverride, String otp) {
         DeliveryLog log = deliveryLogRepository.findById(deliveryId)
                 .orElseThrow(() -> new ResourceNotFoundException("DeliveryLog", "id", deliveryId));
+
+        if (callerCommunityId != null && !callerCommunityId.equals(log.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community access denied for DeliveryLog");
+        }
+        if (!allowOverride && log.getResidentId() != null && !log.getResidentId().equals(residentId)) {
+            throw new UnauthorizedActionException("Only the target resident may collect this delivery");
+        }
 
         if (!log.getCollectionOtp().equals(otp)) {
             throw new IllegalArgumentException("Invalid collection OTP");

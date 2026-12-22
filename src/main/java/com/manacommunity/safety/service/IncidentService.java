@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.IncidentUpdate;
 import com.manacommunity.safety.domain.entities.SafetyIncident;
 import com.manacommunity.safety.domain.enums.IncidentStatus;
@@ -51,8 +52,16 @@ public class IncidentService {
 
     @Transactional
     public SafetyIncident updateIncidentStatus(Long incidentId, String authorName, String authorRole, UpdateIncidentStatusRequest req) {
+        return updateIncidentStatus(incidentId, null, authorName, authorRole, req);
+    }
+
+    @Transactional
+    public SafetyIncident updateIncidentStatus(Long incidentId, Long callerCommunityId, String authorName, String authorRole, UpdateIncidentStatusRequest req) {
         SafetyIncident inc = incidentRepository.findById(incidentId)
                 .orElseThrow(() -> new ResourceNotFoundException("SafetyIncident", "id", incidentId));
+        if (callerCommunityId != null && !callerCommunityId.equals(inc.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community update denied for SafetyIncident");
+        }
 
         inc.setStatus(req.getStatus());
         if (req.getStatus() == IncidentStatus.RESOLVED || req.getStatus() == IncidentStatus.CLOSED) {
@@ -82,6 +91,18 @@ public class IncidentService {
 
     @Transactional(readOnly = true)
     public List<IncidentUpdate> getIncidentUpdates(Long incidentId) {
+        return getIncidentUpdates(incidentId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<IncidentUpdate> getIncidentUpdates(Long incidentId, Long callerCommunityId) {
+        if (callerCommunityId != null) {
+            SafetyIncident inc = incidentRepository.findById(incidentId)
+                    .orElseThrow(() -> new ResourceNotFoundException("SafetyIncident", "id", incidentId));
+            if (!callerCommunityId.equals(inc.getCommunityId())) {
+                throw new UnauthorizedActionException("Cross-community access denied for SafetyIncident");
+            }
+        }
         return updateRepository.findByIncidentIdOrderByTimestampAsc(incidentId);
     }
 }

@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.SecurityWatchlist;
 import com.manacommunity.safety.domain.enums.WatchlistStatus;
 import com.manacommunity.safety.repository.SecurityWatchlistRepository;
@@ -46,8 +47,16 @@ public class WatchlistService {
 
     @Transactional
     public SecurityWatchlist reviewWatchlistEntry(Long entryId, Long adminUserId, String adminName, boolean approve, String notes) {
+        return reviewWatchlistEntry(entryId, null, adminUserId, adminName, approve, notes);
+    }
+
+    @Transactional
+    public SecurityWatchlist reviewWatchlistEntry(Long entryId, Long callerCommunityId, Long adminUserId, String adminName, boolean approve, String notes) {
         SecurityWatchlist entry = watchlistRepository.findById(entryId)
                 .orElseThrow(() -> new ResourceNotFoundException("SecurityWatchlist", "id", entryId));
+        if (callerCommunityId != null && !callerCommunityId.equals(entry.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community review denied for SecurityWatchlist");
+        }
 
         entry.setStatus(approve ? WatchlistStatus.APPROVED : WatchlistStatus.REJECTED);
         entry.setApprovedByUserId(adminUserId);
