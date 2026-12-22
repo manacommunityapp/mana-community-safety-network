@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.SecurityWatchlist;
 import com.manacommunity.safety.domain.entities.VisitorLog;
 import com.manacommunity.safety.domain.entities.VisitorPass;
@@ -158,8 +159,22 @@ public class VisitorService {
 
     @Transactional
     public VisitorPass respondToWalkIn(Long passId, Long residentId, boolean approved, String remarks) {
+        return respondToWalkIn(passId, residentId, null, true, approved, remarks);
+    }
+
+    @Transactional
+    public VisitorPass respondToWalkIn(Long passId, Long residentId, Long callerCommunityId,
+                                       boolean allowCommunityAdminOverride, boolean approved, String remarks) {
         VisitorPass pass = visitorPassRepository.findById(passId)
                 .orElseThrow(() -> new ResourceNotFoundException("VisitorPass", "id", passId));
+
+        if (callerCommunityId != null && !callerCommunityId.equals(pass.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community access denied for VisitorPass");
+        }
+        if (!allowCommunityAdminOverride && pass.getResidentId() != null && pass.getResidentId() > 0L
+                && !pass.getResidentId().equals(residentId)) {
+            throw new UnauthorizedActionException("Only the target resident may respond to this pass");
+        }
 
         pass.setStatus(approved ? VisitorStatus.APPROVED : VisitorStatus.REJECTED);
         pass.setApprovedAt(LocalDateTime.now());
@@ -304,8 +319,16 @@ public class VisitorService {
 
     @Transactional
     public VisitorLog checkOutVisitor(Long logId, Long guardId, String exitPhotoUrl) {
+        return checkOutVisitor(logId, null, guardId, exitPhotoUrl);
+    }
+
+    @Transactional
+    public VisitorLog checkOutVisitor(Long logId, Long callerCommunityId, Long guardId, String exitPhotoUrl) {
         VisitorLog log = visitorLogRepository.findById(logId)
                 .orElseThrow(() -> new ResourceNotFoundException("VisitorLog", "id", logId));
+        if (callerCommunityId != null && !callerCommunityId.equals(log.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community check-out denied for VisitorLog");
+        }
 
         log.setExitTime(LocalDateTime.now());
         log.setCheckedOutGuardId(guardId);

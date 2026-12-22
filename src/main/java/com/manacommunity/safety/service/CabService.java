@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.CabLog;
 import com.manacommunity.safety.domain.enums.SecurityDecision;
 import com.manacommunity.safety.domain.enums.SecurityEventType;
@@ -56,8 +57,16 @@ public class CabService {
 
     @Transactional
     public CabLog recordCabExit(Long logId, Long guardId) {
+        return recordCabExit(logId, null, guardId);
+    }
+
+    @Transactional
+    public CabLog recordCabExit(Long logId, Long callerCommunityId, Long guardId) {
         CabLog logEntry = cabLogRepository.findById(logId)
                 .orElseThrow(() -> new ResourceNotFoundException("CabLog", "id", logId));
+        if (callerCommunityId != null && !callerCommunityId.equals(logEntry.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community exit update denied for CabLog");
+        }
 
         logEntry.setExitTime(LocalDateTime.now());
         logEntry.setStatus("EXITED");

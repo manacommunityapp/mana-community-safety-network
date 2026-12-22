@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.DomesticStaff;
 import com.manacommunity.safety.domain.entities.StaffAttendanceLog;
 import com.manacommunity.safety.domain.enums.VerificationStatus;
@@ -51,8 +52,16 @@ public class StaffService {
 
     @Transactional
     public StaffAttendanceLog handleClockInOut(StaffClockInOutRequest req) {
+        return handleClockInOut(req, null);
+    }
+
+    @Transactional
+    public StaffAttendanceLog handleClockInOut(StaffClockInOutRequest req, Long callerCommunityId) {
         DomesticStaff staff = domesticStaffRepository.findById(req.getStaffId())
                 .orElseThrow(() -> new ResourceNotFoundException("DomesticStaff", "id", req.getStaffId()));
+        if (callerCommunityId != null && !callerCommunityId.equals(staff.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community attendance update denied for DomesticStaff");
+        }
 
         Optional<StaffAttendanceLog> activeLog = staffAttendanceLogRepository
                 .findFirstByStaffIdAndCheckOutTimeIsNullOrderByCheckInTimeDesc(staff.getId());

@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.ContractorPass;
 import com.manacommunity.safety.domain.enums.SecurityDecision;
 import com.manacommunity.safety.domain.enums.SecurityEventType;
@@ -51,8 +52,16 @@ public class ContractorService {
 
     @Transactional
     public ContractorPass recordContractorGateEntry(Long passId, Long gateId, Long guardId) {
+        return recordContractorGateEntry(passId, null, gateId, guardId);
+    }
+
+    @Transactional
+    public ContractorPass recordContractorGateEntry(Long passId, Long callerCommunityId, Long gateId, Long guardId) {
         ContractorPass pass = contractorPassRepository.findById(passId)
                 .orElseThrow(() -> new ResourceNotFoundException("ContractorPass", "id", passId));
+        if (callerCommunityId != null && !callerCommunityId.equals(pass.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community gate entry denied for ContractorPass");
+        }
 
         if (pass.getValidUntil() != null && LocalDateTime.now().isAfter(pass.getValidUntil())) {
             securityEventService.recordEvent(pass.getCommunityId(), SecurityEventType.ACCESS_DENIED, "CONTRACTOR",

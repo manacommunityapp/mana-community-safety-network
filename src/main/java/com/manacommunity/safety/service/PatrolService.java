@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.PatrolCheckpoint;
 import com.manacommunity.safety.domain.entities.PatrolLog;
 import com.manacommunity.safety.domain.entities.PatrolRoute;
@@ -58,6 +59,9 @@ public class PatrolService {
     public PatrolLog startPatrol(Long communityId, Long routeId, Long guardUserId, String guardName) {
         PatrolRoute route = patrolRouteRepository.findById(routeId)
                 .orElseThrow(() -> new ResourceNotFoundException("PatrolRoute", "id", routeId));
+        if (communityId != null && !communityId.equals(route.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community access denied for PatrolRoute");
+        }
 
         PatrolLog log = PatrolLog.builder()
                 .communityId(communityId)
@@ -75,8 +79,16 @@ public class PatrolService {
 
     @Transactional
     public PatrolLog scanCheckpoint(ScanCheckpointRequest req) {
+        return scanCheckpoint(req, null);
+    }
+
+    @Transactional
+    public PatrolLog scanCheckpoint(ScanCheckpointRequest req, Long callerCommunityId) {
         PatrolLog log = patrolLogRepository.findById(req.getPatrolLogId())
                 .orElseThrow(() -> new ResourceNotFoundException("PatrolLog", "id", req.getPatrolLogId()));
+        if (callerCommunityId != null && !callerCommunityId.equals(log.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community access denied for PatrolLog");
+        }
 
         log.setScannedCheckpoints(log.getScannedCheckpoints() + 1);
         if (log.getScannedCheckpoints() >= log.getTotalCheckpoints()) {

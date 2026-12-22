@@ -1,6 +1,7 @@
 package com.manacommunity.safety.service;
 
 import com.manacommunity.common.exception.ResourceNotFoundException;
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.safety.domain.entities.ParkingViolation;
 import com.manacommunity.safety.domain.enums.ViolationStatus;
 import com.manacommunity.safety.dto.request.ReportParkingViolationRequest;
@@ -44,8 +45,16 @@ public class ParkingViolationService {
 
     @Transactional
     public ParkingViolation updateViolationStatus(Long violationId, Long userId, ViolationStatus status, String notes) {
+        return updateViolationStatus(violationId, null, userId, status, notes);
+    }
+
+    @Transactional
+    public ParkingViolation updateViolationStatus(Long violationId, Long callerCommunityId, Long userId, ViolationStatus status, String notes) {
         ParkingViolation v = parkingViolationRepository.findById(violationId)
                 .orElseThrow(() -> new ResourceNotFoundException("ParkingViolation", "id", violationId));
+        if (callerCommunityId != null && !callerCommunityId.equals(v.getCommunityId())) {
+            throw new UnauthorizedActionException("Cross-community update denied for ParkingViolation");
+        }
 
         v.setStatus(status);
         if (status == ViolationStatus.PAID || status == ViolationStatus.WAIVED) {
